@@ -83,6 +83,7 @@ async function init() {
     const mesh = new THREE.Mesh(geo, mats[g.mat]); mesh.frustumCulled = false; scene.add(mesh);
   }
   // sprite file index
+  for (const [k, u] of Object.entries(SC.extraSprites || {})) spriteFile[k] = u;   // the mod's own art wins
   for (const s of SC.sprites) { const n = s.sprite.split('_').slice(2).join('_'); if (!spriteFile[n]) spriteFile[n] = 'scene/tex/' + s.sprite + '.png'; }
   const extra = { rook: 'sp/THE_ROOK_.png', queen: 'sp/THE_Queen.png', baldiIdle: 'sp/theROOKwave0000.png', baldiTall: 'sp/theROOKwave0050.png',
     baldiSlap: 'sp/Baldi_Slap0024.png', Mirror: 'sp/Mirror.png', boss: 'sp/theROOKround2.png', fire: 'sp/Fire_Charge_JE2_BE2.png', slots: 'sp/ItemSlots.png' };
@@ -108,7 +109,7 @@ function buildObjects() {
   const P0 = first('Player'); P.x = P0.pos[0]; P.z = P0.pos[2]; P.yaw = 0;
   // decor billboards (skip flat desk props, handled item/notebook sprites separately)
   for (const s of SC.sprites) {
-    if (['ItemSprite', '_nbSprite', 'BaldiTutorSprite', 'Pencils', 'Papers', 'Notebooks'].some(k => s.go.startsWith(k))) continue;
+    if (['ItemSprite', '_nb', 'Baldi', 'BaldiTutorSprite', 'Pencils', 'Papers', 'Notebooks'].some(k => s.go.startsWith(k))) continue;
     const key = s.sprite.split('_').slice(2).join('_'); const tex = spriteTex[key]; if (!tex) continue;
     const w = s.w / s.ppu * s.sx, h = s.h / s.ppu * s.sy;
     const m = makeSprite(tex, w, h, s.pivot[0], s.pivot[1]); m.position.set(s.pos[0], s.pos[1], s.pos[2]);
@@ -235,7 +236,7 @@ function updateBaldi(dt) {
   if (baldi.hearT > 0 && baldi.hear) {
     if (baldi.mode !== 'hear') { baldi.mode = 'hear'; baldi.field = buildField(baldi.hear.x, baldi.hear.z); }
   } else if (sees) {
-    if (baldi.fieldT <= 0) { baldi.field = buildField(P.x, P.z); baldi.fieldT = 0.25; baldi.mode = 'chase'; }
+    if (baldi.fieldT <= 0) { baldi.field = buildField(P.x, P.z); baldi.fieldT = 0.4; baldi.mode = 'chase'; }
   } else if (baldi.mode === 'chase' || baldi.mode === 'hear' || !baldi.field) { pickWander(); }
   else if (Math.hypot(baldi.tx - baldi.x, baldi.tz - baldi.z) < 6) pickWander();
   if (baldi.stun <= 0 && baldi.field) {
@@ -275,6 +276,8 @@ function useItem() {
 
 // ---------------------------------------------------------------- notebooks (no math in the real mod: GameController.CollectNotebook)
 function collectNotebook() {
+  if (!G.spoop) activateSpoop();   // GameController.ActivateSpoopMode: Baldi wakes on the first notebook
+  getAngry(0.5);
   G.notebooks++; addElo(125); G.popT = 1.6; snd('bell', 0.6);
   if (G.notebooks >= 7 && !G.exitsOpen) { G.exitsOpen = true; openGates(); say('7 notebooks! The exits are open.', 4); }
   if (G.notebooks >= 10 && !G.finale) { G.finale = true; snd('BAL_AllNotebooks', 0.9); say('ALL 10 NOTEBOOKS! Get out!', 5); }
@@ -361,7 +364,7 @@ function interact() {
   for (const p of world.pickups) consider(p, p.x, p.z, 12);
   if (!best) return;
   best.taken = true; best.mesh.visible = false;
-  if (best.kind === 'notebook') { collectNotebook(); const ix = world.bobbers.indexOf(best); if (ix >= 0) world.bobbers.splice(ix, 1); return; }
+  if (best.kind === 'notebook') { collectNotebook(); best.taken = true; best.mesh.visible = false; const ix = world.bobbers.indexOf(best); if (ix >= 0) world.bobbers.splice(ix, 1); return; }
   if (best.type === 'item') collectItem(best.item);
   else if (best.type === 'coin') { addElo(best.w); say(best.w > 0 ? 'ROOK COIN' : 'EVIL COIN: elo lost!'); snd('Teleport', 0.3); }
   else if (best.type === 'golden') startBoss();
@@ -390,7 +393,7 @@ function updatePlayer(dt) {
   if (G.stamina < 0 && G.stamina > -5) G.stamina = -5;
   if (l > 0) G.walkT += dt * (wantRun ? 2.2 : 1);
   const steps = Math.max(1, Math.ceil(speed * dt / 0.7));
-  for (let k = 0; k < steps; k++) moveBody(P, mx * speed * dt / steps, mz * speed * dt / steps, 1.7);
+  for (let k = 0; k < steps; k++) moveBody(P, mx * speed * dt / steps, mz * speed * dt / steps, 1.0);
   // exits
   if (G.notebooks >= 7) for (const e of world.exits) if (Math.hypot(e.x - P.x, e.z - P.z) < 9) win('You escaped THE ROOK!');
   // elo decay
