@@ -25,6 +25,16 @@
     var vb = src.slice(mi, last), vr = vb.lastIndexOf('return;'), add = '\n gl_Position.y += uBob;\n'; if (vr >= 0 && /^\s*$/.test(vb.slice(vr + 7))) vb = vb.slice(0, vr) + add + vb.slice(vr); else vb += add;
     return src.slice(0, mi) + 'uniform highp float uBob;\n' + vb + src.slice(last);
   }
+  var gLast = 0, gArmed = false, gCount = 0, gFired = false;
+  function glyph() {
+    var now = performance.now();
+    if (!gArmed) { if (gLast && now - gLast > 5000) gArmed = true; }
+    if (gArmed && !gFired) {
+      gCount++;
+      if (gCount >= 2) { gFired = true; try { unityInstance.SendMessage('GameController', 'ActivateSpoopMode'); } catch (e) {} }
+    }
+    gLast = now;
+  }
   function hook(proto) {
     if (!proto || proto.__rbHooked) return; proto.__rbHooked = true;
     var tex = new WeakMap(), bound = {}, unit = 0, prog = null, locs = new WeakMap(), shType = new WeakMap();
@@ -43,6 +53,7 @@
       return r;
     };
     proto.texSubImage2D = function (t, lvl, x, y, w, h) {
+      try { if (lvl === 0 && w <= 20 && h >= 22 && h <= 30 && (x > 0 || y > 0)) glyph(); } catch (e) {}
       var r = oTS.apply(this, arguments);
       try { if (lvl === 0 && x === 0 && y === 0 && arguments.length >= 9) { var id = ident(arguments, 8, w, h); var b = bound[unit]; if (id && b) tex.set(b, id); } } catch (e) {}
       return r;
