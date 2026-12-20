@@ -50,9 +50,12 @@ function addElo(v) { G.elo += v; if (G.elo < 100) G.elo = 100; G.eloPop = (v >= 
 
 // ---------------------------------------------------------------- loading
 const texLoader = new THREE.TextureLoader();
+const VQ = '?v=20261220b';   // cache-buster so Safari never mixes old and new files
+let loadDone = 0, loadTotal = 0;
 function loadTex(url, flipY) {
+  loadTotal++;
   return new Promise(res => {
-    const t = texLoader.load(url, () => res(t), undefined, () => res(null));
+    const t = texLoader.load(url + VQ, () => { loadDone++; res(t); }, undefined, () => { loadDone++; res(null); });
     t.flipY = flipY; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.NearestFilter; t.minFilter = THREE.LinearMipmapLinearFilter;
   });
 }
@@ -61,9 +64,9 @@ const world = { billboards: [], bobbers: [], notebooks: [], pickups: [], wander:
 let baldi, boss;
 
 async function init() {
-  const [sc, gridMeta] = await Promise.all([fetch('scene/scene.json').then(r => r.json()), fetch('scene/grid.json').then(r => r.json())]);
+  const [sc, gridMeta] = await Promise.all([fetch('scene/scene.json' + VQ).then(r => r.json()), fetch('scene/grid.json' + VQ).then(r => r.json())]);
   SC = sc; GR = gridMeta;
-  const [geoBuf, gridBuf] = await Promise.all([fetch('scene/geo.bin').then(r => r.arrayBuffer()), fetch('scene/grid.bin').then(r => r.arrayBuffer())]);
+  const [geoBuf, gridBuf] = await Promise.all([fetch('scene/geo.bin' + VQ).then(r => r.arrayBuffer()), fetch('scene/grid.bin' + VQ).then(r => r.arrayBuffer())]);
   grid = new Uint8Array(gridBuf);
   // materials
   const texs = await Promise.all(Array.from({ length: SC.ntex }, (_, i) => loadTex('scene/tex/' + i + '.png', false)));
@@ -425,7 +428,7 @@ function drawHUD() {
   const txt = (s, x, y, c = '#fff', sz = 20, al = 'left') => { H.font = `bold ${Math.round(sz * S)}px monospace`; H.textAlign = al; H.fillStyle = 'rgba(0,0,0,0.85)'; H.fillText(s, x + 2, y + 2); H.fillStyle = c; H.fillText(s, x, y); };
   const center = (s, y, c, sz) => txt(s, w / 2, y, c, sz, 'center');
   H.textBaseline = 'top';
-  if (G.state === 'loading') { H.fillStyle = '#000'; H.fillRect(0, 0, w, h); center('LOADING...', h / 2 - 20 * S, '#fff', 28); return; }
+  if (G.state === 'loading') { H.fillStyle = '#000'; H.fillRect(0, 0, w, h); center(G.loadErr ? 'LOAD ERROR' : 'LOADING...', h / 2 - 40 * S, G.loadErr ? '#ff6666' : '#fff', 28); center(G.loadErr || (loadTotal ? 'textures ' + loadDone + ' / ' + loadTotal : (G.loadMsg || 'downloading map...')), h / 2 + 10 * S, '#ccc', 16); return; }
   if (G.state === 'title') {
     H.fillStyle = 'rgba(25,25,28,0.92)'; H.fillRect(0, 0, w, h);
     txt('the', w * 0.5 - 150 * S, h * 0.1, '#bbb', 34);
@@ -522,5 +525,5 @@ function frame(now) {
 }
 window.__dbg = { G, P, world, get baldi() { return baldi; }, snd, startBoss, activateSpoop };
 requestAnimationFrame(frame);
-init().catch(e => { console.error(e); G.state = 'loading'; });
+init().catch(e => { console.error(e); G.state = 'loading'; G.loadErr = String(e && e.message || e); });
 })();
