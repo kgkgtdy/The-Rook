@@ -49,6 +49,10 @@ function say(m, t = 2.5) { G.msg = m; G.msgT = t; }
 function addElo(v) { G.elo += v; if (G.elo < 100) G.elo = 100; G.eloPop = (v >= 0 ? '+' : '') + v; G.eloPopT = 1.2; }
 
 // ---------------------------------------------------------------- loading
+const UI = {};
+for (const [k, f] of Object.entries({ title: 'theROOKtitlescreen', logo: 'Ufentitled', start: 'Start_Selected', options: 'Options', credits: 'Credits', how: 'How', slots: 'ItemSlots' })) { const im = new Image(); im.src = 'ui/' + f + '.png?v=20261220c'; UI[k] = im; }
+try { document.fonts.load("20px BBFont"); } catch (e) {}
+const uiOK = k => UI[k] && UI[k].complete && UI[k].naturalWidth > 0;
 const texLoader = new THREE.TextureLoader();
 const VQ = '?v=20261220b';   // cache-buster so Safari never mixes old and new files
 let loadDone = 0, loadTotal = 0;
@@ -425,19 +429,20 @@ function updateBillboards() {
 function drawHUD() {
   const w = hudc.width, h = hudc.height; H.clearRect(0, 0, w, h);
   const S = Math.max(1, Math.min(w / 900, h / 560));
-  const txt = (s, x, y, c = '#fff', sz = 20, al = 'left') => { H.font = `bold ${Math.round(sz * S)}px monospace`; H.textAlign = al; H.fillStyle = 'rgba(0,0,0,0.85)'; H.fillText(s, x + 2, y + 2); H.fillStyle = c; H.fillText(s, x, y); };
+  const txt = (s, x, y, c = '#fff', sz = 20, al = 'left') => { H.font = `${Math.round(sz * S)}px BBFont, 'Comic Sans MS', cursive`; H.textAlign = al; H.fillStyle = 'rgba(0,0,0,0.85)'; H.fillText(s, x + 2, y + 2); H.fillStyle = c; H.fillText(s, x, y); };
   const center = (s, y, c, sz) => txt(s, w / 2, y, c, sz, 'center');
   H.textBaseline = 'top';
   if (G.state === 'loading') { H.fillStyle = '#000'; H.fillRect(0, 0, w, h); center(G.loadErr ? 'LOAD ERROR' : 'LOADING...', h / 2 - 40 * S, G.loadErr ? '#ff6666' : '#fff', 28); center(G.loadErr || (loadTotal ? 'textures ' + loadDone + ' / ' + loadTotal : (G.loadMsg || 'downloading map...')), h / 2 + 10 * S, '#ccc', 16); return; }
   if (G.state === 'title') {
-    H.fillStyle = 'rgba(25,25,28,0.92)'; H.fillRect(0, 0, w, h);
-    txt('the', w * 0.5 - 150 * S, h * 0.1, '#bbb', 34);
-    txt('ROOK', w * 0.5 - 150 * S, h * 0.1 + 28 * S, '#d7d7d7', 96);
-    txt('(the Rook)', w * 0.5 + 150 * S, h * 0.1 + 20 * S, '#ffd400', 18);
-    txt('Start', w * 0.08, h * 0.36, '#fff', 32); txt('Options', w * 0.08, h * 0.36 + 44 * S, '#fff', 32);
-    center('Click anywhere to start', h * 0.62, '#ffdd00', 22);
-    center('WASD move | Shift run | E / Click interact | Right-click / F use item | 1-3 slots', h * 0.7, '#999', 15);
-    txt('All OSTs by RookTheSnakeMan', w * 0.5, h - 40 * S, '#ddd', 16, 'center'); return;
+    H.fillStyle = '#d9d9dc'; H.fillRect(0, 0, w, h);
+    const g = H.createLinearGradient(0, 0, 0, h); g.addColorStop(0, 'rgba(255,255,255,0.0)'); g.addColorStop(1, 'rgba(120,120,130,0.35)'); H.fillStyle = g; H.fillRect(0, 0, w, h);
+    if (uiOK('title')) { const th = Math.min(h * 0.78, w * 0.5 * (UI.title.naturalHeight / UI.title.naturalWidth)), tw = th * UI.title.naturalWidth / UI.title.naturalHeight; H.drawImage(UI.title, w - tw - 12 * S, h * 0.12, tw, th); }
+    if (uiOK('logo')) { const lw = Math.min(w * 0.46, 420 * S), lh = lw * UI.logo.naturalHeight / UI.logo.naturalWidth; H.drawImage(UI.logo, 14 * S, 14 * S, lw, lh); }
+    const btn = (k, y) => { if (uiOK(k)) { const bw = 210 * S, bh = bw * UI[k].naturalHeight / UI[k].naturalWidth; H.drawImage(UI[k], 20 * S, y, bw, bh); } };
+    btn('start', h * 0.40); btn('options', h * 0.40 + 82 * S);
+    txt('Click anywhere to start', 24 * S, h * 0.40 + 190 * S, '#222', 22);
+    txt('WASD move | Shift run | E / Click interact | Right-click / F use item | 1-3 slots', 24 * S, h * 0.40 + 224 * S, '#444', 14);
+    txt('All OSTs by RookTheSnakeMan', w * 0.5, h - 34 * S, '#222', 18, 'center'); return;
   }
   if (G.flashT > 0) { H.fillStyle = `rgba(255,255,255,${Math.min(1, G.flashT)})`; H.fillRect(0, 0, w, h); }
   H.fillStyle = 'rgba(255,255,255,0.8)'; H.fillRect(w / 2 - 2, h / 2 - 2, 4, 4);
@@ -449,10 +454,13 @@ function drawHUD() {
     const held = G.item[G.sel]; if (held && spriteTex[ICON_SPRITE[held]]) { H.imageSmoothingEnabled = false; H.drawImage(spriteTex[ICON_SPRITE[held]].image, hx - 56 * S, hy - 120 * S, 112 * S, 112 * S); } }
   // notebooks (top-left)
   txt(G.notebooks + '/10', 12 * S, 8 * S, '#fff', 30);
-  // item slots (top-right) + selected name
-  for (let i = 0; i < 3; i++) { const x = w - (3 - i) * 34 * S - 8 * S, y = 10 * S; H.fillStyle = i === G.sel ? '#e02020' : '#f2f2f2'; H.fillRect(x, y, 28 * S, 28 * S); H.strokeStyle = '#222'; H.lineWidth = 2 * S; H.strokeRect(x, y, 28 * S, 28 * S);
-    const id = G.item[i]; if (id && spriteTex[ICON_SPRITE[id]]) H.drawImage(spriteTex[ICON_SPRITE[id]].image, x + 2 * S, y + 2 * S, 24 * S, 24 * S); }
-  if (G.item[G.sel]) txt(ITEM_NAMES[G.item[G.sel]].replace('ROOKSODA', 'ROOKSODA'), w - 10 * S, 46 * S, '#fff', 16, 'right');
+  // item slots (top-right) using the mod's ItemSlots art
+  { const sw = Math.min(260 * S, w * 0.4), sh = sw * 114 / 256, sx = w - sw - 8 * S, sy = 6 * S;
+    const hx = [0.277, 0.575, 0.868], hy = [0.345, 0.386, 0.395], hs = sw * 0.17;
+    for (let i = 0; i < 3; i++) { const cx = sx + hx[i] * sw, cy = sy + hy[i] * sh; H.fillStyle = i === G.sel ? '#e02020' : '#f4f4f4'; H.fillRect(cx - hs / 2, cy - hs / 2, hs, hs);
+      const id = G.item[i]; if (id && spriteTex[ICON_SPRITE[id]]) { H.imageSmoothingEnabled = false; H.drawImage(spriteTex[ICON_SPRITE[id]].image, cx - hs / 2, cy - hs / 2, hs, hs); } }
+    if (uiOK('slots')) H.drawImage(UI.slots, sx, sy, sw, sh);
+    if (G.item[G.sel]) txt(ITEM_NAMES[G.item[G.sel]], w - 10 * S, sy + sh + 4 * S, '#fff', 20, 'right'); }
   // Baldi distance meter (BaldiDistanceMeter)
   { const d = Math.hypot(P.x - baldi.x, P.z - baldi.z).toFixed(1);
     txt('this person is', 10 * S, h * 0.58, '#fff', 13); txt(d + 'm', 10 * S, h * 0.58 + 16 * S, '#fff', 13); txt('near your', 10 * S, h * 0.58 + 32 * S, '#fff', 13); txt('house', 10 * S, h * 0.58 + 48 * S, '#fff', 13); }
@@ -463,7 +471,7 @@ function drawHUD() {
   const rk = RANKS.find(r => G.elo >= r[0]);
   { const ex = w - 40 * S; txt(String(Math.round(G.elo)), ex - 4 * S, h - 78 * S, '#fff', 26, 'right');
     if (spriteTex.gooogoei) H.drawImage(spriteTex.gooogoei.image, ex, h - 78 * S, 28 * S, 28 * S);
-    H.font = `bold ${Math.round(34 * S)}px monospace`; H.textAlign = 'right';
+    H.font = `${Math.round(34 * S)}px BBFont, 'Comic Sans MS', cursive`; H.textAlign = 'right';
     const rest = rk[1].slice(1), first = rk[1][0]; const rw = H.measureText(rest).width, fw = H.measureText(first).width, rx = w - 10 * S;
     H.fillStyle = 'rgba(0,0,0,0.85)'; H.fillText(rest, rx + 2, h - 46 * S + 2); H.fillStyle = '#fff'; H.fillText(rest, rx, h - 46 * S);
     H.fillStyle = rk[2]; H.fillText(first, rx - rw, h - 46 * S);
@@ -518,7 +526,7 @@ function frame(now) {
     if (G.bossTime) baldi.active = false, baldi.mesh.visible = false;
   } else if (G.state !== 'loading') G.t += dt * 0.5;
   if (SC) {
-    camera.position.set(P.x, P.y + 0.5, P.z); camera.lookAt(P.x + Math.sin(P.yaw), P.y + 0.5, P.z + Math.cos(P.yaw));
+    camera.position.set(P.x, P.y + 2.4, P.z); camera.lookAt(P.x + Math.sin(P.yaw), P.y + 2.4, P.z + Math.cos(P.yaw));
     updateCollectibles(); updateBillboards(); renderer.render(scene, camera);
   }
   drawHUD();
