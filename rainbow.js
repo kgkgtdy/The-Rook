@@ -22,16 +22,15 @@
   function patchVert(src) {
     var mi = src.indexOf('void main'); if (mi < 0) return src;
     var last = src.lastIndexOf('}'); if (last < mi) return src;
-    var vb = src.slice(mi, last), vr = vb.lastIndexOf('return;'), add = '\n gl_Position.y += uBob;\n'; if (vr >= 0 && /^\s*$/.test(vb.slice(vr + 7))) vb = vb.slice(0, vr) + add + vb.slice(vr); else vb += add;
-    return src.slice(0, mi) + 'uniform highp float uBob;\n' + vb + src.slice(last);
+    var vb = src.slice(mi, last), vr = vb.lastIndexOf('return;'), add = '\n gl_Position.y += uBob;\n' + (/uniform\s+(?:\w+\s+)*vec4\s+hlslcc_mtx4x4unity_ObjectToWorld\s*\[\s*4\s*\]/.test(src) && /uniform\s+(?:\w+\s+)*vec4\s+hlslcc_mtx4x4unity_MatrixVP\s*\[\s*4\s*\]/.test(src) ? ' if (uRot != 0.0) { vec4 rw = hlslcc_mtx4x4unity_ObjectToWorld[3]; vec4 rc = hlslcc_mtx4x4unity_MatrixVP[0]*rw.xxxx + hlslcc_mtx4x4unity_MatrixVP[1]*rw.yyyy + hlslcc_mtx4x4unity_MatrixVP[2]*rw.zzzz + hlslcc_mtx4x4unity_MatrixVP[3]*rw.wwww; vec2 rd = (gl_Position.xy - rc.xy*(gl_Position.w/rc.w)); rd.x *= uAsp; float cs = cos(uRot), sn = sin(uRot); rd = vec2(cs*rd.x - sn*rd.y, sn*rd.x + cs*rd.y); rd.x /= uAsp; gl_Position.xy = rc.xy*(gl_Position.w/rc.w) + rd; }\n' : ''); if (vr >= 0 && /^\s*$/.test(vb.slice(vr + 7))) vb = vb.slice(0, vr) + add + vb.slice(vr); else vb += add;
+    return src.slice(0, mi) + 'uniform highp float uBob; uniform highp float uRot; uniform highp float uAsp;\n' + vb + src.slice(last);
   }
-  var gLast = 0, gArmed = false, gCount = 0, gFired = false;
+  var gLast = 0, gEvents = 0, gFired = false;
   function glyph() {
     var now = performance.now();
-    if (!gArmed) { if (gLast && now - gLast > 5000) gArmed = true; }
-    if (gArmed && !gFired) {
-      gCount++;
-      if (gCount >= 2) { gFired = true; try { unityInstance.SendMessage('GameController', 'ActivateSpoopMode'); } catch (e) {} }
+    if (!gLast || now - gLast > 1000) {
+      gEvents++;
+      if (gEvents >= 3 && !gFired) { gFired = true; try { unityInstance.SendMessage('GameController', 'ActivateSpoopMode'); } catch (e) {} }
     }
     gLast = now;
   }
@@ -53,7 +52,7 @@
       return r;
     };
     proto.texSubImage2D = function (t, lvl, x, y, w, h) {
-      try { if (lvl === 0 && w <= 20 && h >= 22 && h <= 30 && (x > 0 || y > 0)) glyph(); } catch (e) {}
+      try { if (lvl === 0 && w >= 4 && w <= 48 && h >= 14 && h <= 80 && (x > 0 || y > 0)) glyph(); } catch (e) {}
       var r = oTS.apply(this, arguments);
       try { if (lvl === 0 && x === 0 && y === 0 && arguments.length >= 9) { var id = ident(arguments, 8, w, h); var b = bound[unit]; if (id && b) tex.set(b, id); } } catch (e) {}
       return r;
@@ -66,7 +65,7 @@
       return oSS.call(this, sh, src);
     };
     function ul(gl, p) {
-      var l = locs.get(p); if (l === undefined) { l = { rb: oGUL.call(gl, p, 'uRainbow'), hue: oGUL.call(gl, p, 'uHue'), bob: oGUL.call(gl, p, 'uBob') }; locs.set(p, l); }
+      var l = locs.get(p); if (l === undefined) { l = { rb: oGUL.call(gl, p, 'uRainbow'), hue: oGUL.call(gl, p, 'uHue'), bob: oGUL.call(gl, p, 'uBob'), rot: oGUL.call(gl, p, 'uRot'), asp: oGUL.call(gl, p, 'uAsp') }; locs.set(p, l); }
       return l;
     }
     function wrap(name) {
@@ -79,11 +78,14 @@
           var t = (performance.now() - T0) / 1000, ph = 0; for (var i = 0; i < id.length; i++) ph = (ph + id.charCodeAt(i) * 0.137) % 1;
           var ui = !this.isEnabled(0x0B71) || this.getParameter(0x0B74) === 0x0207;
           if (l.rb) { oU1.call(this, l.rb, id === 'ItemSlots' ? 0 : 1); }
-          if (l.hue) oU1.call(this, l.hue, (t * 0.22 + ph) % 1);
+          if (l.hue) oU1.call(this, l.hue, (t * 0.5 + ph) % 1);
+          var tk = Math.floor(t * 10); if (tk !== window.__rk) { window.__rk = tk; window.__rv = (Math.random() * 6.2832) || 1; }
+          if (l.rot) oU1.call(this, l.rot, ui ? 0 : window.__rv);
+          if (l.asp) oU1.call(this, l.asp, this.drawingBufferWidth / this.drawingBufferHeight);
           if (l.bob) oU1.call(this, l.bob, ui ? 0 : Math.sin(t * 2.2 + ph * 6.283) * 0.9 * 1.73);
         }
         var r = o.apply(this, arguments);
-        if (id && l) { if (l.rb) oU1.call(this, l.rb, 0); if (l.bob) oU1.call(this, l.bob, 0); }
+        if (id && l) { if (l.rb) oU1.call(this, l.rb, 0); if (l.bob) oU1.call(this, l.bob, 0); if (l.rot) oU1.call(this, l.rot, 0); }
         return r;
       };
     }
